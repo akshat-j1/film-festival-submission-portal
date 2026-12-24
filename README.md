@@ -21,7 +21,7 @@ createdb film_festival_db
 ```properties
 spring.application.name=Film Festival Submission Portal
 spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5432/film_festival_db}
-spring.datasource.username=${DB_USERNAME:akshatjain}
+spring.datasource.username=${DB_USERNAME:postgres}
 spring.datasource.password=${DB_PASSWORD:}
 spring.jpa.hibernate.ddl-auto=update
 spring.jpa.open-in-view=false
@@ -102,19 +102,17 @@ curl http://localhost:8080/api/listings/by-owner/1
 
 ## Verification Results
 
-Verified live against PostgreSQL (`film_festival_db`) and documented in `postman_collection.json`:
+All checks below were run against a freshly created PostgreSQL database (`film_festival_db`) using `DB_USERNAME=akshatjain` (since the local Homebrew PostgreSQL instance has no `postgres` role):
 
-- **Build:** `mvn package -DskipTests` succeeded (17 source files, Java 25).
-- **Sample walkthrough:** Created `Mira Sen` (`201`) and `Night Market` (`201`), searched `DOCUMENTARY` (`200`, 1 match) and `SHORT-FILM` (`200`, 1 match), retrieved via `/api/listings/by-owner/1` (`200`, 1 match).
-- **Empty results:** Non-matching searches and owner with no listings returned `200 []`.
-- **Distinct tag search:** Profile with `["drama", "DRAMA"]` returned once for `?tag=drama`.
-- **PUT & PATCH:** `PUT` replaced all editable fields while keeping the same ID; `PATCH` with explicit `null` for `bio`/`tags`/`synopsis`/`ownerId` updated only the supplied non-null field and preserved the rest.
-- **Errors:**
-  - Duplicate email (`MIRA@example.test`) on `POST`, `PUT`, and `PATCH` → `409 Conflict`.
-  - Invalid input (blank name/title, invalid email, blank tag query param, blank tag element, null `ownerId`) → `400 Bad Request`.
-  - Missing profile/listing ID and unknown `ownerId` on create and `by-owner` lookup → `404 Not Found`.
-- **Restart persistence:** Stopped and restarted the JAR against PostgreSQL; `GET /api/profiles`, `GET /api/listings`, and `GET /api/listings/by-owner/1` all returned the persisted records.
+- **Clean build (JDK 25):** `mvn clean package -DskipTests` (run via the cached Maven 3.10.0 binary) exited with `BUILD SUCCESS`, compiling 17 source files without `jjwt-api`.
+- **Postman collection via Newman (`npx --yes newman run postman_collection.json --color off`):**
+  - Iterations: `1` executed, `0` failed
+  - Requests: `21` executed, `0` failed
+  - Test scripts: `21` executed, `0` failed
+  - Assertions: `30` executed, `0` failed
+  - Covered: `POST`/`GET`/`PUT`/`PATCH` for both `/api/profiles` and `/api/listings`, `PATCH` preserving omitted/explicit-`null` fields while updating the supplied field, mixed-case tag searches (`DOCUMENTARY`, `SHORT-FILM`), empty-array searches (`sci-fi`, `animation`), owner lookup (`200` for existing owner `1`, `404` for unknown owner `99999`), create with unknown owner (`404`), duplicate email (`MIRA@example.test` → `409`), invalid inputs (`400`), and missing profile (`404`).
+- **Restart persistence:** Stopped and restarted the JAR against `film_festival_db`. `GET /api/profiles` returned `200` with `[{"id":1,"name":"Mira S.","email":"mira@example.test","bio":"Independent documentary filmmaker and editor","tags":["documentary","non-fiction"]}]` and `GET /api/listings` returned `200` with `[{"id":1,"title":"Night Market","synopsis":"Short documentary about an evening market","tags":["short-film","festival"],"ownerId":1}]`.
 
 ## Postman Collection
 
-Import [`postman_collection.json`](postman_collection.json) into Postman. It includes requests for both modules, sample walkthrough records, tag searches, owner lookups, updates, and error cases.
+Import [`postman_collection.json`](postman_collection.json) into Postman or run it with `npx newman run postman_collection.json`. It expects a clean database starting at ID `1` and asserts HTTP status codes, JSON array responses for list/search/by-owner endpoints, and `PATCH` field preservation.
