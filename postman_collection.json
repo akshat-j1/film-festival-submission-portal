@@ -1,21 +1,12 @@
 {
   "info": {
-    "name": "Film Festival Submission Portal (Lab 02)",
+    "name": "Film Festival Submission Portal (Lab 03)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:8080"
-    },
-    {
-      "key": "profileId",
-      "value": "1"
-    },
-    {
-      "key": "listingId",
-      "value": "1"
-    }
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "profileId", "value": "1" },
+    { "key": "listingId", "value": "1" }
   ],
   "item": [
     {
@@ -29,8 +20,13 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 201\", function () {",
-                  "  pm.response.to.have.status(201);",
+                  "pm.test('Status code is 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('profileId', String(body.id));",
+                  "pm.test('Trimmed profile returned', () => {",
+                  "  pm.expect(body.name).to.eql('Mira Sen');",
+                  "  pm.expect(body.email).to.eql('mira@example.test');",
+                  "  pm.expect(body.tags).to.eql(['documentary', 'short']);",
                   "});"
                 ]
               }
@@ -41,24 +37,29 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Mira Sen\",\n  \"email\": \"mira@example.test\",\n  \"bio\": \"Independent documentary filmmaker\",\n  \"tags\": [\"documentary\"]\n}"
+              "raw": "{\n  \"name\": \"  Mira Sen  \",\n  \"email\": \"mira@example.test\",\n  \"bio\": \"  Independent documentary filmmaker  \",\n  \"tags\": [\"  documentary  \", \"short\"]\n}"
             },
             "url": "{{baseUrl}}/api/profiles"
           }
         },
         {
-          "name": "List Profiles (200)",
+          "name": "List Profiles Paginated (200)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test(\"Response body is a JSON array\", function () {",
-                  "  pm.expect(pm.response.json()).to.be.an(\"array\");",
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Page response contract holds', () => {",
+                  "  pm.expect(body.content).to.be.an('array').with.lengthOf(1);",
+                  "  pm.expect(body.page).to.eql(0);",
+                  "  pm.expect(body.size).to.eql(10);",
+                  "  pm.expect(body.totalElements).to.eql(1);",
+                  "  pm.expect(body.totalPages).to.eql(1);",
+                  "  pm.expect(body.first).to.eql(true);",
+                  "  pm.expect(body.last).to.eql(true);",
                   "});"
                 ]
               }
@@ -70,6 +71,34 @@
           }
         },
         {
+          "name": "List Profiles Out-of-Range Page (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Out-of-range page keeps totals', () => {",
+                  "  pm.expect(body.content).to.be.an('array').with.lengthOf(0);",
+                  "  pm.expect(body.page).to.eql(5);",
+                  "  pm.expect(body.size).to.eql(1);",
+                  "  pm.expect(body.totalElements).to.eql(1);",
+                  "  pm.expect(body.totalPages).to.eql(1);",
+                  "  pm.expect(body.first).to.eql(false);",
+                  "  pm.expect(body.last).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles?page=5&size=1"
+          }
+        },
+        {
           "name": "Get Profile By ID (200)",
           "event": [
             {
@@ -77,9 +106,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});"
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -97,9 +124,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});"
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.tags).to.eql(['documentary', 'non-fiction']);"
                 ]
               }
             }
@@ -115,23 +142,17 @@
           }
         },
         {
-          "name": "Patch Profile (PATCH 200, explicit null ignored)",
+          "name": "Patch Profile Empty Body No-Op (200)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test(\"Updated name and preserved other fields\", function () {",
-                  "  const body = pm.response.json();",
-                  "  pm.expect(body.name).to.eql(\"Mira S.\");",
-                  "  pm.expect(body.email).to.eql(\"mira@example.test\");",
-                  "  pm.expect(body.bio).to.eql(\"Independent documentary filmmaker and editor\");",
-                  "  pm.expect(body.tags).to.eql([\"documentary\", \"non-fiction\"]);",
-                  "});"
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.name).to.eql('Mira Sen');",
+                  "pm.expect(body.tags).to.eql(['documentary', 'non-fiction']);"
                 ]
               }
             }
@@ -139,27 +160,71 @@
           "request": {
             "method": "PATCH",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"Mira S.\",\n  \"bio\": null,\n  \"tags\": null\n}"
-            },
+            "body": { "mode": "raw", "raw": "{}" },
             "url": "{{baseUrl}}/api/profiles/{{profileId}}"
           }
         },
         {
-          "name": "Search Profiles By Tag (mixed case 200)",
+          "name": "Patch Profile Partial Preserves Omitted Fields (200)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test(\"Response body is a JSON array\", function () {",
-                  "  pm.expect(pm.response.json()).to.be.an(\"array\");",
-                  "});"
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.name).to.eql('Mira S.');",
+                  "pm.expect(body.bio).to.eql('Independent documentary filmmaker and editor');",
+                  "pm.expect(body.tags).to.eql(['documentary', 'non-fiction']);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Mira S.\"\n}" },
+            "url": "{{baseUrl}}/api/profiles/{{profileId}}"
+          }
+        },
+        {
+          "name": "Patch Profile Rejects Explicit Null (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql(400);",
+                  "pm.expect(body.errors).to.have.property('bio');",
+                  "pm.expect(body.errors).to.have.property('tags');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"bio\": null,\n  \"tags\": null\n}" },
+            "url": "{{baseUrl}}/api/profiles/{{profileId}}"
+          }
+        },
+        {
+          "name": "Search Profiles By Tag documentary (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.content).to.be.an('array').with.lengthOf(1);",
+                  "pm.expect(body.totalElements).to.eql(1);",
+                  "pm.expect(body.totalPages).to.eql(1);"
                 ]
               }
             }
@@ -170,28 +235,48 @@
           }
         },
         {
-          "name": "Search Profiles No Match (200 [])",
+          "name": "Search Profiles No Match Out-of-Range (200)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test(\"Response body is an empty JSON array\", function () {",
-                  "  const body = pm.response.json();",
-                  "  pm.expect(body).to.be.an(\"array\");",
-                  "  pm.expect(body).to.have.lengthOf(0);",
-                  "});"
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.content).to.be.an('array').with.lengthOf(0);",
+                  "pm.expect(body.totalElements).to.eql(0);",
+                  "pm.expect(body.totalPages).to.eql(0);",
+                  "pm.expect(body.first).to.eql(true);",
+                  "pm.expect(body.last).to.eql(true);"
                 ]
               }
             }
           ],
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/api/profiles/search?tag=sci-fi"
+            "url": "{{baseUrl}}/api/profiles/search?tag=sci-fi&page=2&size=5"
+          }
+        },
+        {
+          "name": "Patch Profile Clear Tags (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "pm.expect(pm.response.json().tags).to.eql([]);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"tags\": []\n}" },
+            "url": "{{baseUrl}}/api/profiles/{{profileId}}"
           }
         },
         {
@@ -202,9 +287,10 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 409\", function () {",
-                  "  pm.response.to.have.status(409);",
-                  "});"
+                  "pm.test('Status code is 409', () => pm.response.to.have.status(409));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql(409);",
+                  "pm.expect(body.errors).to.eql({});"
                 ]
               }
             }
@@ -214,22 +300,26 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Duplicate User\",\n  \"email\": \"MIRA@example.test\",\n  \"bio\": \"Duplicate test\",\n  \"tags\": []\n}"
+              "raw": "{\n  \"name\": \"Duplicate User\",\n  \"email\": \"MIRA@example.test\",\n  \"bio\": \"Duplicate email test\",\n  \"tags\": []\n}"
             },
             "url": "{{baseUrl}}/api/profiles"
           }
         },
         {
-          "name": "Invalid Profile Input (400)",
+          "name": "Invalid Profile Create (400)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 400\", function () {",
-                  "  pm.response.to.have.status(400);",
-                  "});"
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.status).to.eql(400);",
+                  "pm.expect(body.errors).to.have.property('name');",
+                  "pm.expect(body.errors).to.have.property('email');",
+                  "pm.expect(body.errors).to.have.property('bio');",
+                  "pm.expect(body.errors).to.have.property('tags');"
                 ]
               }
             }
@@ -237,11 +327,48 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"\",\n  \"email\": \"not-an-email\"\n}"
-            },
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \" a \",\n  \"email\": \"not-an-email\",\n  \"bio\": \"hi\"\n}" },
             "url": "{{baseUrl}}/api/profiles"
+          }
+        },
+        {
+          "name": "Invalid Profile ID Zero (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
+                  "pm.expect(pm.response.json().errors).to.have.property('id');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles/0"
+          }
+        },
+        {
+          "name": "Invalid Paging Parameters (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.errors).to.have.property('page');",
+                  "pm.expect(body.errors).to.have.property('size');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/profiles?page=-1&size=101"
           }
         },
         {
@@ -252,9 +379,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 404\", function () {",
-                  "  pm.response.to.have.status(404);",
-                  "});"
+                  "pm.test('Status code is 404', () => pm.response.to.have.status(404));",
+                  "pm.expect(pm.response.json().errors).to.eql({});"
                 ]
               }
             }
@@ -277,9 +403,11 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 201\", function () {",
-                  "  pm.response.to.have.status(201);",
-                  "});"
+                  "pm.test('Status code is 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set('listingId', String(body.id));",
+                  "pm.expect(body.title).to.eql('Night Market');",
+                  "pm.expect(body.ownerId).to.eql(Number(pm.collectionVariables.get('profileId')));"
                 ]
               }
             }
@@ -289,25 +417,24 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"title\": \"Night Market\",\n  \"synopsis\": \"Short documentary about an evening market\",\n  \"tags\": [\"short-film\"],\n  \"ownerId\": 1\n}"
+              "raw": "{\n  \"title\": \"  Night Market  \",\n  \"synopsis\": \"Short documentary about an evening market\",\n  \"tags\": [\"documentary\", \"short-film\"],\n  \"ownerId\": {{profileId}}\n}"
             },
             "url": "{{baseUrl}}/api/listings"
           }
         },
         {
-          "name": "List Listings (200)",
+          "name": "List Listings Paginated (200)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test(\"Response body is a JSON array\", function () {",
-                  "  pm.expect(pm.response.json()).to.be.an(\"array\");",
-                  "});"
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.content).to.be.an('array').with.lengthOf(1);",
+                  "pm.expect(body.totalElements).to.eql(1);",
+                  "pm.expect(body.totalPages).to.eql(1);"
                 ]
               }
             }
@@ -318,144 +445,38 @@
           }
         },
         {
-          "name": "Get Listing By ID (200)",
+          "name": "Search Listings By Tag documentary (200)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});"
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.content).to.be.an('array').with.lengthOf(1);",
+                  "pm.expect(body.totalElements).to.eql(1);"
                 ]
               }
             }
           ],
           "request": {
             "method": "GET",
-            "url": "{{baseUrl}}/api/listings/{{listingId}}"
+            "url": "{{baseUrl}}/api/listings/search?tag=documentary"
           }
         },
         {
-          "name": "Replace Listing (PUT 200)",
+          "name": "Listings By Existing Owner (200)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PUT",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"Night Market (Cut 1)\",\n  \"synopsis\": \"Short documentary about an evening market\",\n  \"tags\": [\"short-film\", \"festival\"],\n  \"ownerId\": 1\n}"
-            },
-            "url": "{{baseUrl}}/api/listings/{{listingId}}"
-          }
-        },
-        {
-          "name": "Patch Listing (PATCH 200, explicit null ignored)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test(\"Updated title and preserved other fields\", function () {",
-                  "  const body = pm.response.json();",
-                  "  pm.expect(body.title).to.eql(\"Night Market\");",
-                  "  pm.expect(body.synopsis).to.eql(\"Short documentary about an evening market\");",
-                  "  pm.expect(body.tags).to.eql([\"short-film\", \"festival\"]);",
-                  "  pm.expect(body.ownerId).to.eql(1);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PATCH",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"Night Market\",\n  \"synopsis\": null,\n  \"ownerId\": null\n}"
-            },
-            "url": "{{baseUrl}}/api/listings/{{listingId}}"
-          }
-        },
-        {
-          "name": "Search Listings By Tag (mixed case 200)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test(\"Response body is a JSON array\", function () {",
-                  "  pm.expect(pm.response.json()).to.be.an(\"array\");",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/listings/search?tag=SHORT-FILM"
-          }
-        },
-        {
-          "name": "Search Listings No Match (200 [])",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test(\"Response body is an empty JSON array\", function () {",
-                  "  const body = pm.response.json();",
-                  "  pm.expect(body).to.be.an(\"array\");",
-                  "  pm.expect(body).to.have.lengthOf(0);",
-                  "});"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "url": "{{baseUrl}}/api/listings/search?tag=animation"
-          }
-        },
-        {
-          "name": "Get Listings By Owner (200)",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status code is 200\", function () {",
-                  "  pm.response.to.have.status(200);",
-                  "});",
-                  "pm.test(\"Response body is a JSON array\", function () {",
-                  "  pm.expect(pm.response.json()).to.be.an(\"array\");",
-                  "});"
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.content).to.be.an('array').with.lengthOf(1);",
+                  "pm.expect(body.totalElements).to.eql(1);"
                 ]
               }
             }
@@ -466,16 +487,15 @@
           }
         },
         {
-          "name": "Get Listings By Unknown Owner (404)",
+          "name": "Listings By Missing Owner (404)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 404\", function () {",
-                  "  pm.response.to.have.status(404);",
-                  "});"
+                  "pm.test('Status code is 404', () => pm.response.to.have.status(404));",
+                  "pm.expect(pm.response.json().errors).to.eql({});"
                 ]
               }
             }
@@ -486,16 +506,56 @@
           }
         },
         {
-          "name": "Create Listing With Unknown Owner (404)",
+          "name": "Patch Listing Rejects Explicit Null (400)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 404\", function () {",
-                  "  pm.response.to.have.status(404);",
-                  "});"
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
+                  "const body = pm.response.json();",
+                  "pm.expect(body.errors).to.have.property('ownerId');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"ownerId\": null\n}" },
+            "url": "{{baseUrl}}/api/listings/{{listingId}}"
+          }
+        },
+        {
+          "name": "Search Listings Blank Tag (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
+                  "pm.expect(pm.response.json().errors).to.have.property('tag');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/listings/search?tag=%20%20"
+          }
+        },
+        {
+          "name": "Malformed JSON Body (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', () => pm.response.to.have.status(400));",
+                  "pm.expect(pm.response.json().errors).to.eql({});"
                 ]
               }
             }
@@ -503,35 +563,47 @@
           "request": {
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"Ghost\",\n  \"synopsis\": \"Missing owner\",\n  \"tags\": [\"drama\"],\n  \"ownerId\": 99999\n}"
-            },
+            "body": { "mode": "raw", "raw": "{bad json" },
             "url": "{{baseUrl}}/api/listings"
           }
         },
         {
-          "name": "Invalid Listing Input (400)",
+          "name": "Method Not Allowed (405)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 400\", function () {",
-                  "  pm.response.to.have.status(400);",
-                  "});"
+                  "pm.test('Status code is 405', () => pm.response.to.have.status(405));",
+                  "pm.expect(pm.response.json().status).to.eql(405);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/listings/{{listingId}}"
+          }
+        },
+        {
+          "name": "Unsupported Media Type (415)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 415', () => pm.response.to.have.status(415));",
+                  "pm.expect(pm.response.json().status).to.eql(415);"
                 ]
               }
             }
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"title\": \"\",\n  \"ownerId\": null\n}"
-            },
+            "header": [{ "key": "Content-Type", "value": "text/plain" }],
+            "body": { "mode": "raw", "raw": "not json" },
             "url": "{{baseUrl}}/api/listings"
           }
         }
